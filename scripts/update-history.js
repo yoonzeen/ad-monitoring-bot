@@ -170,6 +170,26 @@ function summarize(report) {
         })
     : []
 
+  /** 페이지 백화는 감지된 실행에만 남긴다(팀룸 알림이 회차별 횟수를 센다) */
+  const rawBlank = report?.diagnostics?.blankPage
+  const firstWipe = rawBlank?.wipes?.[0]
+  const blankPage = rawBlank?.detected
+    ? {
+        blank: Boolean(rawBlank.blank),
+        recovered: Boolean(rawBlank.recovered),
+        peakElements: Number(rawBlank.peakElements) || 0,
+        lowestElements: Number(rawBlank.blank ? rawBlank.currentElements : rawBlank.lowest?.elements) || 0,
+        ...(firstWipe
+          ? {
+              wipe: {
+                method: String(firstWipe.method),
+                ...(firstWipe.sourceUrl ? { sourceUrl: String(firstWipe.sourceUrl), line: Number(firstWipe.line) || undefined } : {}),
+              },
+            }
+          : {}),
+      }
+    : undefined
+
   /** 화면 전체 캡쳐는 파일 경로 메타만 옮긴다(이미지는 screenshots/ 에, 보존 기간이 지나면 링크가 끊긴다). */
   const rawShot = report?.screenshot
   const screenshot =
@@ -217,6 +237,7 @@ function summarize(report) {
       ? { scriptIssueTop10: report.diagnostics.scriptIssueTop10 }
       : {}),
     ...(adSlots.length ? { adSlots } : {}),
+    ...(blankPage ? { blankPage } : {}),
   }
 }
 

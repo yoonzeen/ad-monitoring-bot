@@ -25,6 +25,7 @@ import {
   collectLayoutShifts,
   createScriptSizeTracker,
 } from './page-performance.js'
+import { BLANK_PAGE_CAPTURE_SCRIPT, collectBlankPage, describeBlankPage } from './blank-page.js'
 
 function getEnv(name, { required = false, defaultValue = undefined } = {}) {
   const value = process.env[name]
@@ -1391,6 +1392,8 @@ async function main() {
   /** 측정 마지막에 실제로 뒤로가기를 한 번 눌러 보는 시험 */
   const backTestEnabled = parseBool(getEnv('MONITOR_BACK_TEST_ENABLED', { defaultValue: 'true' }), true)
   const failOnHijack = parseBool(getEnv('MONITOR_FAIL_ON_HIJACK', { defaultValue: 'true' }), true)
+  /** 페이지 백화(본문이 통째로 비는 현상)를 실패로 볼지 */
+  const failOnBlankPage = parseBool(getEnv('MONITOR_FAIL_ON_BLANK_PAGE', { defaultValue: 'true' }), true)
 
   if (!targetScope) {
     throw new Error('Could not infer target scope from MONITOR_TARGET_URL. Set MONITOR_TARGET_SCOPE to news, news-home, pann, pann-home, news-pc, news-pc-home, pann-pc, or pann-pc-home.')
@@ -1442,6 +1445,8 @@ async function main() {
   let domainInsights = null
   /** 강제 리다이렉트·뒤로가기 가로채기 탐지 결과 */
   let hijack = null
+  /** 페이지 백화 탐지 결과 */
+  let blankPage = null
   /** CLS·스크립트 용량 */
   let layoutShift = null
   let scriptSizes = null
@@ -1485,6 +1490,7 @@ async function main() {
       await context.addInitScript(LAYOUT_SHIFT_CAPTURE_SCRIPT)
       await context.addInitScript(CONSOLE_CAPTURE_SCRIPT)
       if (hijackEnabled) await context.addInitScript(HIJACK_CAPTURE_SCRIPT)
+      await context.addInitScript(BLANK_PAGE_CAPTURE_SCRIPT)
       const page = await context.newPage()
       const redirectGuard = hijackEnabled ? await installRedirectGuard(context, page) : null
       page.setDefaultTimeout(Number.isFinite(timeoutMs) ? timeoutMs : 45000)
@@ -1746,6 +1752,14 @@ async function main() {
         console.warn(`[perf] CLS 수집 실패: ${err instanceof Error ? err.message : String(err)}`)
       }
 
+      // 캡쳐 전에 잰다 — 캡쳐가 뷰포트를 바꿔 다시 그리는 동안의 변화는 백화가 아니다
+      try {
+        blankPage = await collectBlankPage(page)
+        if (blankPage?.detected) console.log(`[blank] ${describeBlankPage(blankPage)}`)
+      } catch (err) {
+        console.warn(`[blank] 수집 실패: ${err instanceof Error ? err.message : String(err)}`)
+      }
+
       // 앵커 광고를 감추기 전에 재야 한다(캡쳐 함수가 안에서 감춘다)
       adSlots = await collectAdSlotGeometry(page)
 
@@ -2001,6 +2015,7 @@ async function main() {
         if (hijack.backHijack.suspected) failures.push(`Back-button hijack: ${hijack.backHijack.reasons.join(' / ')}`)
       }
 
+      if (failOnBlankPage && blankPage?.detected) failures.push(describeBlankPage(blankPage))
       if (failOnPageError && pageErrors.length > 0) failures.push(`JS page errors: ${pageErrors.length}`)
       const pageScriptConsoleErrors = consoleMessages.filter((m) => m.type === 'error' && m.source !== 'devtools')
       if (failOnConsoleError && pageScriptConsoleErrors.length > 0) {
@@ -2056,6 +2071,7 @@ async function main() {
       ...(performanceMetrics != null ? { performanceMetrics } : {}),
       ...(domainInsights != null ? { domainInsights } : {}),
       ...(hijack != null ? { hijack } : {}),
+      ...(blankPage != null ? { blankPage } : {}),
       ...(layoutShift || scriptSizes
         ? { pagePerformance: { ...(layoutShift ? { layoutShift } : {}), ...(scriptSizes ? { scripts: scriptSizes } : {}) } }
         : {}),

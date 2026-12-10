@@ -5,7 +5,7 @@
  * 상태 파일 없이 히스토리만으로 판정하므로, 같은 실행 기록이면 몇 번을 돌려도 같은 결과가 나온다.
  */
 
-import type { MonitorHistoryEntry } from './types'
+import type { MonitorHistoryBlankPage, MonitorHistoryEntry } from './types'
 
 /** 이만큼 연속으로 미노출이어야 알린다. 한두 번은 소재가 비는 시간대일 수 있다 */
 export const SLOT_DOWN_STREAK = 3
@@ -43,6 +43,9 @@ export type TargetAlerts = {
   /** 마지막 실행에서 광고칸을 쟀는지. 못 쟀으면 downSlots 가 비어 있어도 「미노출 없음」이 아니다 */
   slotsMeasured: boolean
   downSlots: DownSlot[]
+  /** 이번 묶음 안의 실행 수와, 그중 페이지 백화가 감지된 실행(오래된 것부터) */
+  windowRuns: number
+  blankRuns: { checkedAt: string; blankPage: MonitorHistoryBlankPage }[]
 }
 
 function sortByCheckedAt(items: MonitorHistoryEntry[]): MonitorHistoryEntry[] {
@@ -187,7 +190,10 @@ export function detectTargetAlerts(
   const runs = allRuns.filter((r) => !r.legacy)
   const slotsMeasured = Boolean(latest.adSlots?.length) && runs[runs.length - 1]?.checkedAt === latest.checkedAt
   const windowFrom = Date.parse(sorted[startIndex].checkedAt)
+  const inWindow = sorted.slice(startIndex)
   return {
+    windowRuns: inWindow.length,
+    blankRuns: inWindow.flatMap((it) => (it.blankPage ? [{ checkedAt: it.checkedAt, blankPage: it.blankPage }] : [])),
     firstCheckedAt: sorted[startIndex].checkedAt,
     latestCheckedAt: latest.checkedAt,
     slots: slotsMeasured ? detectSlotAlerts(runs, windowFrom) : [],

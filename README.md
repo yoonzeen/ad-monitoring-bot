@@ -98,6 +98,7 @@ npm run dev
 
 - **`MONITOR_FAIL_ON_PAGEERROR`**: `pageerror`가 있으면 실패로 기록 (기본 `true`)
 - **`MONITOR_FAIL_ON_CONSOLE_ERROR`**: console `error`가 있으면 실패로 기록 (기본 `true`)
+- **`MONITOR_FAIL_ON_BLANK_PAGE`**: 페이지 백화(본문 요소가 가장 많았던 때의 20% 이하로 줄어듦, 잠깐 비었다가 다시 찬 경우 포함)를 실패로 기록 (기본 `true`). 본문을 통째로 지운 스크립트 위치도 함께 남기고, 팀룸 알림 지면 맨 위에 싣는다
 - **`MONITOR_FAIL_ON_REQUEST_FAILED`**: `requestfailed`가 있으면 실패로 기록 (기본 `false`)
 - **`MONITOR_IGNORE_ERROR_PATTERNS`**: 무시할 에러 패턴(부분 문자열) 목록 (콤마 구분)
 

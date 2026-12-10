@@ -1,5 +1,5 @@
 /**
- * 하루 두 번(오전·오후, 한국시간 9시·15시 이후 첫 실행) 광고칸 미노출 현황을 네이트온 팀룸(Incoming Webhook)으로 보낸다.
+ * 하루 두 번(오전·오후, 한국시간 9시·15시 이후 첫 실행) 광고칸 미노출 현황과 페이지 백화를 네이트온 팀룸(Incoming Webhook)으로 보낸다.
  * 콘솔 오류는 싣지 않는다(대시보드에서 본다).
  *
  * - 각 회차는 그 시각 이후의 첫 실행이 보낸다. GitHub 스케줄은 몇 시간씩 밀리거나 빠지므로 9시 회차가
@@ -142,14 +142,27 @@ function formatCount(slot) {
   return `검사 ${slot.windowMeasured}회 중 ${slot.windowMissed}회 미노출`
 }
 
+/** 페이지 백화 한 줄 — 미노출보다 심각하므로 지면 본문 맨 위에 둔다 */
+function formatBlankLine(alerts) {
+  const last = alerts.blankRuns[alerts.blankRuns.length - 1]
+  const wipe = last.blankPage.wipe
+  const where = wipe
+    ? `, 원인 후보: ${wipe.method.startsWith('document.') ? wipe.method : `body.${wipe.method}`}${
+        wipe.sourceUrl ? ` ← ${wipe.sourceUrl.split('?')[0]}` : ''
+      }`
+    : ''
+  return `· 페이지 백화(본문이 하얗게 비어 보임) — 검사 ${alerts.windowRuns}회 중 ${alerts.blankRuns.length}회, 마지막 ${formatKst(last.checkedAt)}${where}`
+}
+
 function buildMessage(sections, { base, slotStart, firstCheckedAt, latestCheckedAt }) {
   const range =
     firstCheckedAt === latestCheckedAt
       ? formatKst(latestCheckedAt)
       : `${formatKst(firstCheckedAt)} ~ ${formatKst(latestCheckedAt)}`
   const downTotal = sections.reduce((n, { alerts }) => n + (alerts?.downSlots.filter((s) => s.everRendered).length ?? 0), 0)
+  const blankTotal = sections.filter(({ alerts }) => alerts?.blankRuns.length).length
   const lines = [
-    `[광고 모니터링] ${formatSlotName(slotStart)} — 미노출 광고칸 ${downTotal ? `${downTotal}개` : '없음'}`,
+    `[광고 모니터링] ${formatSlotName(slotStart)} — ${blankTotal ? `페이지 백화 ${blankTotal}곳, ` : ''}미노출 광고칸 ${downTotal ? `${downTotal}개` : '없음'}`,
     `${range} 검사 기준 (지난 알림 이후)`,
   ]
 
@@ -163,6 +176,7 @@ function buildMessage(sections, { base, slotStart, firstCheckedAt, latestChecked
       continue
     }
     const body = []
+    if (alerts.blankRuns.length) body.push(formatBlankLine(alerts))
     // 페이지 로딩 실패·수집 오류 등으로 이번 검사 결과에 광고칸 정보가 통째로 없을 때
     if (!alerts.slotsMeasured) body.push('· 마지막 검사가 광고 정보를 읽지 못해 미노출 여부를 알 수 없음')
 

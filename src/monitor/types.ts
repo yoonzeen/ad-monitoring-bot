@@ -229,6 +229,8 @@ export type MonitorReport = {
     adSlots?: AdSlotVisibility[]
     /** 강제 리다이렉트·뒤로가기 가로채기 탐지 */
     hijack?: HijackDiagnostics
+    /** 페이지 백화 탐지. 2026-11-05 이전 리포트에는 없다 */
+    blankPage?: BlankPageDiagnostics
     /** CLS·스크립트 용량 */
     pagePerformance?: PagePerformanceDiagnostics
   }
@@ -236,6 +238,34 @@ export type MonitorReport = {
 
 /** 스크립트 호출 위치(스택의 첫 http 프레임) */
 type CallSite = { sourceUrl?: string; line?: number; column?: number }
+
+/** body·html 을 통째로 바꾼 호출(본문이 이미 그려진 뒤의 것만) */
+export type BlankPageWipe = CallSite & {
+  method: string
+  /** 페이지 열고 몇 ms 뒤 */
+  atMs: number
+  /** 호출 직전 본문 요소 수 */
+  elementsBefore: number
+}
+
+/** 페이지 백화(본문이 통째로 비는 현상) 탐지 결과 */
+export type BlankPageDiagnostics = {
+  /** blank 또는 recovered */
+  detected: boolean
+  /** 측정 끝 무렵 본문이 비어 있음 */
+  blank: boolean
+  /** 측정 중 한때 비었다가 다시 채워짐 */
+  recovered: boolean
+  /** 측정 중 본문 요소가 가장 많았던 때의 수 */
+  peakElements: number
+  currentElements: number
+  /** 눈에 보이는 글자 수(공백 제외) */
+  visibleTextChars: number
+  /** 가장 많이 줄었던 순간(백화 기준 이하로 줄었을 때만) */
+  lowest?: { atMs: number; elements: number; peakElements: number }
+  measuredAtMs: number
+  wipes: BlankPageWipe[]
+}
 
 /** 측정 중 사용자 조작 없이 일어난 메인 프레임 이동(막음) 또는 새 창 */
 export type HijackRedirect = CallSite & {
@@ -350,6 +380,18 @@ export type MonitorHistoryEntry = {
   scriptIssueTop10?: ScriptIssueTop10Row[]
   /** 광고칸 노출 여부 요약(팀룸 알림의 연속 미노출 판정용). 2026-10 이전 실행에는 없음 */
   adSlots?: MonitorHistoryAdSlot[]
+  /** 페이지 백화가 감지된 실행에만 있다 */
+  blankPage?: MonitorHistoryBlankPage
+}
+
+export type MonitorHistoryBlankPage = {
+  blank: boolean
+  recovered: boolean
+  peakElements: number
+  /** 가장 적었던 본문 요소 수 */
+  lowestElements: number
+  /** 첫 번째 원인 후보 */
+  wipe?: { method: string; sourceUrl?: string; line?: number }
 }
 
 export type MonitorHistoryAdSlot = { adTag: string; parentAdTag?: string } & (

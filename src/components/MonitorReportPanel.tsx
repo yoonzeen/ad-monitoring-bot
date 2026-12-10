@@ -174,6 +174,7 @@ function getFailureBuckets(failures: string[] | undefined) {
       failure.startsWith('Request failures:') ||
       failure.startsWith('Forced redirects:') ||
       failure.startsWith('Back-button hijack:') ||
+      failure.startsWith('Blank page') ||
       failure.startsWith('HTTP status not OK:')
     ) {
       actionableCount += 1
@@ -711,6 +712,37 @@ export function MonitorReportPanel({
     if (failure.startsWith('Request failures:')) {
       if (!requestFailures.length) return null
       return <RequestFailureList items={requestFailures} />
+    }
+
+    if (failure.startsWith('Blank page')) {
+      const blank = report.diagnostics?.blankPage
+      if (!blank) return null
+      const low = blank.blank ? blank.currentElements : (blank.lowest?.elements ?? blank.currentElements)
+      return (
+        <ul className="failDetailList">
+          <li>
+            <div className="diagLineHead">
+              <span className="diagLineHeadMsg">
+                {blank.blank
+                  ? '측정이 끝날 때 페이지 본문이 비어 있었습니다(사용자에게 하얀 화면으로 보임).'
+                  : `측정 중 ${((blank.lowest?.atMs ?? 0) / 1000).toFixed(1)}초쯤 본문이 비었다가 다시 채워졌습니다.`}{' '}
+                본문 요소 {blank.peakElements.toLocaleString()}개 → {low.toLocaleString()}개
+              </span>
+            </div>
+          </li>
+          {blank.wipes.map((w, idx) => (
+            <li key={`${idx}-${w.method}-${w.atMs}`}>
+              <div className="diagLineHead">
+                <span className="diagLineHeadMsg">
+                  {w.method.startsWith('document.') ? w.method : `body.${w.method}`} 호출로 본문을 통째로 바꿈 (
+                  {(w.atMs / 1000).toFixed(1)}초, 직전 요소 {w.elementsBefore.toLocaleString()}개)
+                </span>
+              </div>
+              <SourceLocationUrlBlock sourceUrl={w.sourceUrl} line={w.line} column={w.column} />
+            </li>
+          ))}
+        </ul>
+      )
     }
 
     if (failure.startsWith('HTTP status not OK:') || failure.startsWith('Request failed:')) {
