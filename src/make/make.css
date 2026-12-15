@@ -217,8 +217,14 @@ textarea.mkInput {
   letter-spacing: 0;
 }
 
+/* 드롭다운은 선택 상자 배경(반투명)을 그대로 쓰지 않아, 테마의 불투명 색을 직접 준다 */
 select.mkInput option {
-  color: #111;
+  background-color: var(--bg1);
+  color: var(--text);
+}
+
+select.mkInput option:disabled {
+  color: var(--muted);
 }
 
 .mkSize {
